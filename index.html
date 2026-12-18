@@ -16,7 +16,7 @@
       hizmetlerinde de koruma çalışır. Değer .env.production /
       .env.development dosyalarından gelir.
     -->
-    <meta http-equiv="Content-Security-Policy" content="%REACT_APP_CSP%" />
+    <meta http-equiv="Content-Security-Policy" content="%VITE_CSP%" />
 
     <meta name="theme-color" content="#faf7f0" />
     <meta name="color-scheme" content="light dark" />
@@ -30,18 +30,11 @@
       tarayıcılar onu tercih eder (her ölçekte keskin); .ico eski
       tarayıcılar için yedektir.
     -->
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="any" />
-    <link rel="icon" href="%PUBLIC_URL%/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
 
-    <!--
-      Tek dış istek: yazı tipleri. Günlük içeriği hiçbir koşulda dışarı
-      gitmez. Bu isteği de istemiyorsan README'deki "yazı tiplerini
-      yerelleştirme" bölümüne bak.
-    -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   </head>
 
   <body>
@@ -59,5 +52,6 @@
     </noscript>
 
     <div id="root"></div>
+    <script type="module" src="/src/index.jsx"></script>
   </body>
 </html>

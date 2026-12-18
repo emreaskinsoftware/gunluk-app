@@ -157,7 +157,7 @@ export default function Drafts() {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => navigate("/yaz", { state: { draft } })}
+                  onClick={() => navigate("/yaz", { state: { entryId: draft.id } })}
                 >
                   <FiEdit3 size={14} aria-hidden="true" />
                   Devam et

@@ -23,7 +23,7 @@ const ALLOWED_TAGS = [
   "a", "hr", "sub", "sup",
 ];
 
-const ALLOWED_ATTR = ["href", "target", "rel", "class", "style"];
+const ALLOWED_ATTR = ["href", "target", "rel", "class"];
 
 /**
  * Zengin metni güvenli HTML'e dönüştürür.

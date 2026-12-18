@@ -89,7 +89,7 @@ async function withStore(storeNames, mode, run) {
     let result;
 
     tx.oncomplete = () => resolve(result);
-    tx.onerror = () => reject(tx.error);
+    // Wait for onabort so the caller never sees a partially rolled back operation.
     tx.onabort = () => reject(tx.error || new Error("İşlem iptal edildi."));
 
     try {
@@ -216,4 +216,27 @@ export async function requestPersistence() {
   } catch {
     return null;
   }
+}
+
+/** Queue writes synchronously after all encryption has finished. Any failure aborts all stores. */
+export async function commitVault({
+  entries = [], attachments = [], removeEntries = [], removeAttachments = [],
+  replace = false, meta, create = false,
+}) {
+  return withStore(Object.values(STORES), "readwrite", (stores) => {
+    const notes = stores[STORES.ENTRIES];
+    const files = stores[STORES.ATTACHMENTS];
+    if (meta) {
+      if (create) stores[STORES.META].add(meta);
+      else stores[STORES.META].put(meta);
+    }
+    if (replace) {
+      notes.clear();
+      files.clear();
+    }
+    for (const entry of entries) notes.put(entry);
+    for (const file of attachments) files.put(file);
+    for (const id of removeEntries) notes.delete(id);
+    for (const id of removeAttachments) files.delete(id);
+  });
 }

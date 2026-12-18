@@ -94,7 +94,7 @@ export default function Home() {
       ? rated.reduce((sum, entry) => sum + entry.rating, 0) / rated.length
       : 0;
 
-    const month = new Date().toISOString().slice(0, 7);
+    const month = dayKey(new Date()).slice(0, 7);
 
     return {
       total: entries.length,
@@ -103,6 +103,10 @@ export default function Home() {
       average: average ? average.toFixed(1).replace(".", ",") : "—",
     };
   }, [entries, days]);
+
+  const searchIndex = useMemo(() => new Map(entries.map((entry) => [
+    entry.id, `${formatLongDate(entry.createdAt)} ${entry.plainText}`.toLocaleLowerCase("tr"),
+  ])), [entries]);
 
   const visible = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("tr");
@@ -113,9 +117,7 @@ export default function Home() {
       if (!term) return true;
 
       // Tarih başlığında da, günlük metninde de ara
-      return `${formatLongDate(entry.createdAt)} ${entry.plainText}`
-        .toLocaleLowerCase("tr")
-        .includes(term);
+      return searchIndex.get(entry.id).includes(term);
     });
 
     const sorted = [...filtered];
@@ -124,7 +126,7 @@ export default function Home() {
     else if (sort === "dusuk") sorted.sort((a, b) => a.rating - b.rating);
 
     return sorted;
-  }, [entries, search, selectedDay, sort]);
+  }, [entries, searchIndex, search, selectedDay, sort]);
 
   /* ---- İşlemler ---- */
 

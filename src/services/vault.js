@@ -77,13 +77,16 @@ export async function createVault(passphrase) {
   const salt = newSalt();
   const key = await deriveKey(passphrase, salt, PBKDF2_ITERATIONS);
 
-  await idb.put(STORES.META, {
-    key: VAULT_KEY,
-    schemaVersion: SCHEMA_VERSION,
-    salt,
-    iterations: PBKDF2_ITERATIONS,
-    verifier: await createVerifier(key),
-    createdAt: Date.now(),
+  await idb.commitVault({
+    create: true,
+    meta: {
+      key: VAULT_KEY,
+      schemaVersion: SCHEMA_VERSION,
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      verifier: await createVerifier(key),
+      createdAt: Date.now(),
+    },
   });
 
   // Tarayıcıdan veriyi kalıcı işaretlemesini iste (kendiliğinden silinmesin)
@@ -137,15 +140,16 @@ export async function changePassphrase(currentKey, newPassphrase) {
     }))
   );
 
-  await idb.putMany(STORES.ENTRIES, reEncryptedEntries);
-  await idb.putMany(STORES.ATTACHMENTS, reEncryptedAttachments);
-
-  await idb.put(STORES.META, {
-    ...meta,
-    salt,
-    iterations: PBKDF2_ITERATIONS,
-    verifier: await createVerifier(nextKey),
-    passphraseChangedAt: Date.now(),
+  await idb.commitVault({
+    entries: reEncryptedEntries,
+    attachments: reEncryptedAttachments,
+    meta: {
+      ...meta,
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      verifier: await createVerifier(nextKey),
+      passphraseChangedAt: Date.now(),
+    },
   });
 
   return nextKey;
@@ -284,9 +288,7 @@ export async function saveEntry(key, input, onProgress) {
     }),
   };
 
-  if (attachmentRows.length > 0) await idb.putMany(STORES.ATTACHMENTS, attachmentRows);
-  await idb.put(STORES.ENTRIES, row);
-  if (orphans.length > 0) await idb.removeMany(STORES.ATTACHMENTS, orphans);
+  await idb.commitVault({ entries: [row], attachments: attachmentRows, removeAttachments: orphans });
 
   onProgress?.(100);
   return id;
@@ -295,10 +297,7 @@ export async function saveEntry(key, input, onProgress) {
 /** Kaydı ve ona bağlı tüm dosyaları siler. */
 export async function deleteEntryById(id) {
   const attachments = await idb.getAllByIndex(STORES.ATTACHMENTS, "byEntryId", id);
-  await idb.remove(STORES.ENTRIES, id);
-  if (attachments.length > 0) {
-    await idb.removeMany(STORES.ATTACHMENTS, attachments.map((row) => row.id));
-  }
+  await idb.commitVault({ removeEntries: [id], removeAttachments: attachments.map((row) => row.id) });
 }
 
 /**
@@ -405,7 +404,14 @@ export async function importBackup(backup, passphrase, mode = "merge") {
     throw new Error("Bu dosya bir Günlük yedeği değil.");
   }
 
+  if (!["merge", "replace"].includes(mode) || backup.schemaVersion !== SCHEMA_VERSION ||
+      backup.kdf?.name !== "PBKDF2-SHA256" || backup.cipher?.name !== "AES-GCM" ||
+      !Number.isSafeInteger(backup.kdf.iterations) || backup.kdf.iterations < PBKDF2_ITERATIONS ||
+      backup.kdf.iterations > 5_000_000) {
+    throw new Error("Yedek sürümü veya şifreleme ayarları desteklenmiyor.");
+  }
   const salt = base64ToBytes(backup.kdf.salt);
+  if (salt.length !== 16) throw new Error("Yedek dosyası geçersiz.");
   const backupKey = await deriveKey(passphrase, salt, backup.kdf.iterations);
 
   let payload;
@@ -418,26 +424,37 @@ export async function importBackup(backup, passphrase, mode = "merge") {
     throw new WrongPassphraseError();
   }
 
-  // Kasa yoksa yedeğin anahtar türetme ayarlarıyla yeni bir kasa kur
-  let currentKey;
-  if (await hasVault()) {
-    currentKey = await unlockVault(passphrase);
-  } else {
-    await idb.put(STORES.META, {
-      key: VAULT_KEY,
-      schemaVersion: SCHEMA_VERSION,
-      salt,
-      iterations: backup.kdf.iterations,
-      verifier: await createVerifier(backupKey),
-      createdAt: Date.now(),
-      restoredAt: Date.now(),
-    });
-    currentKey = backupKey;
+  const invalid = () => { throw new Error("Yedek kayıtları eksik veya tutarsız."); };
+  if (!Array.isArray(payload?.entries) || !Array.isArray(payload.attachments) ||
+      payload.entries.length !== backup.entryCount) invalid();
+  const ids = new Set();
+  for (const entry of payload.entries) {
+    if (!entry?.id || typeof entry.id !== "string" || ids.has(entry.id) ||
+        !Object.values(KIND).includes(entry.kind) || typeof entry.data?.content !== "string" ||
+        !Array.isArray(entry.data.files) || !Number.isFinite(entry.createdAt)) invalid();
+    ids.add(entry.id);
+  }
+  const owners = new Map();
+  for (const file of payload.attachments) {
+    if (typeof file?.id !== "string" || !file.id || owners.has(file.id) ||
+        !ids.has(file.entryId) || typeof file.bytes !== "string") invalid();
+    owners.set(file.id, file.entryId);
+  }
+  for (const entry of payload.entries) {
+    if (entry.data.files.some(file => owners.get(file?.id) !== entry.id)) invalid();
   }
 
-  if (mode === "replace") {
-    await idb.clear([STORES.ENTRIES, STORES.ATTACHMENTS]);
-  }
+  const create = !(await hasVault());
+  const currentKey = create ? backupKey : await unlockVault(passphrase);
+  const meta = create ? {
+    key: VAULT_KEY,
+    schemaVersion: SCHEMA_VERSION,
+    salt,
+    iterations: backup.kdf.iterations,
+    verifier: await createVerifier(backupKey),
+    createdAt: Date.now(),
+    restoredAt: Date.now(),
+  } : undefined;
 
   const entryRows = await Promise.all(
     (payload.entries || []).map(async (entry) => ({
@@ -460,8 +477,9 @@ export async function importBackup(backup, passphrase, mode = "merge") {
     }))
   );
 
-  if (entryRows.length > 0) await idb.putMany(STORES.ENTRIES, entryRows);
-  if (attachmentRows.length > 0) await idb.putMany(STORES.ATTACHMENTS, attachmentRows);
+  await idb.commitVault({
+    meta, create, entries: entryRows, attachments: attachmentRows, replace: mode === "replace",
+  });
 
   return { entries: entryRows.length, attachments: attachmentRows.length };
 }

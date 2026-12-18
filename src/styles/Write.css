@@ -349,3 +349,9 @@
     right: var(--s4);
   }
 }
+
+.focus-toggle { margin-block-end: .75rem; }
+.focus-toggle[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .3em; }
+.desk.writing-focus { display: block; width: min(100%, 48rem); margin-inline: auto; }
+.writing-focus > :not(.editor) { display: none; }
+.writing-focus .ql-editor { min-height: 60svh; font-size: 1.2rem; line-height: 1.85; }

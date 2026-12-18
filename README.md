@@ -46,7 +46,7 @@ Kurulum bu kadar. Yapılandırma dosyası, API anahtarı, veritabanı ayarı yok
 Uygulama açıldığında kasa kilitlidir. Parolanı girersin, anahtar yeniden
 türetilir (~0,3 sn), günlükler çözülür. Sekmeyi kapattığında anahtar yok olur.
 
-**Ağ trafiği:** İlk yüklemede uygulama dosyaları ve Google Fonts'tan yazı
+**Ağ trafiği:** İlk yüklemede uygulama dosyaları ve aynı kaynaktan yazı
 tipleri. Sonrası yok. Günlük içeriği hiçbir koşulda bir isteğe konmaz.
 
 ---
@@ -109,7 +109,7 @@ tek şey tarih ve puan — bunlar takvimi ve sıralamayı çözmeden yapabilmek 
   (Vercel) hem meta etiketi (GitHub Pages) olarak uygulanır.
 - **Clickjacking**: `frame-ancestors` ve `X-Frame-Options` yalnızca HTTP
   başlığı olarak çalıştığı ve GitHub Pages başlık eklemeye izin vermediği
-  için `src/index.js` içinde bir çerçeve denetimi var: uygulama bir iframe
+  için `src/index.jsx` içinde bir çerçeve denetimi var: uygulama bir iframe
   içindeyse hiç açılmıyor.
 - `nosniff`, `Referrer-Policy: no-referrer`, HSTS (barındırma destekliyorsa)
 - Dosya yüklemede MIME tipi **ve** uzantı birlikte denetlenir
@@ -204,7 +204,7 @@ Sertifika hazırlanınca (birkaç dakika) **Enforce HTTPS** kutusunu işaretle.
 | Sorun | Çözüm |
 |---|---|
 | Pages'te yönlendirme kuralı tanımlanamaz; `/yaz` veya `/gunluk/<id>` adresine doğrudan gidince 404 gelirdi | `npm run build` sonrası `scripts/spa-fallback.js` otomatik olarak `404.html` kopyası üretiyor. Pages bunu bilinmeyen adreslerde servis ediyor ve **adres çubuğunu değiştirmiyor**, uygulama doğru sayfayı açıyor. |
-| Pages özel HTTP başlığı gönderemez (CSP, X-Frame-Options…) | CSP `index.html` içinde **meta etiketi** olarak gömülü (`.env.production`). Meta etiketinde çalışmayan `frame-ancestors` yerine `src/index.js` içinde çerçeve denetimi var. |
+| Pages özel HTTP başlığı gönderemez (CSP, X-Frame-Options…) | CSP `index.html` içinde **meta etiketi** olarak gömülü (`.env.production`). Meta etiketinde çalışmayan `frame-ancestors` yerine `src/index.jsx` içinde çerçeve denetimi var. |
 
 ### Vercel
 
@@ -247,20 +247,20 @@ src/
 ├── services/
 │   └── vault.js         Kasa: kur / aç / oku / yaz / yedekle
 ├── context/
-│   ├── VaultContext.js  Kasa durumu + hareketsizlik kilidi
-│   ├── ThemeContext.js  Gündüz / gece
-│   └── ToastContext.js  Bildirimler (alert() yerine)
+│   ├── VaultContext.jsx  Kasa durumu + hareketsizlik kilidi
+│   ├── ThemeContext.jsx  Gündüz / gece
+│   └── ToastContext.jsx  Bildirimler (alert() yerine)
 ├── hooks/
 │   └── useUnlockThrottle.js   Deneme sınırlaması
 ├── components/          Masthead, StarRating, ConfirmDialog, RequireVault …
 ├── pages/
-│   ├── Setup.js         İlk kurulum (parola belirleme)
-│   ├── Unlock.js        Kilit ekranı
-│   ├── Home.js          Günlük listesi + takvim
-│   ├── Write.js         Editör
-│   ├── Read.js          Okuma
-│   ├── Drafts.js        Taslaklar
-│   └── Settings.js      Yedek, parola, kasayı sil
+│   ├── Setup.jsx         İlk kurulum (parola belirleme)
+│   ├── Unlock.jsx        Kilit ekranı
+│   ├── Home.jsx          Günlük listesi + takvim
+│   ├── Write.jsx         Editör
+│   ├── Read.jsx          Okuma
+│   ├── Drafts.jsx        Taslaklar
+│   └── Settings.jsx      Yedek, parola, kasayı sil
 ├── styles/
 │   └── theme.css        Tüm renk / ölçü / hareket değerleri
 └── utils/               sanitize · validation · format · errors
@@ -273,7 +273,7 @@ vercel.json                      Vercel kullanırsan HTTP başlıkları
 
 **Bağımlılıklar (10 adet):** react, react-dom, react-router-dom,
 react-quill-new, react-calendar, react-icons, date-fns, dompurify,
-web-vitals, react-scripts.
+web-vitals, Vite ve Vitest.
 
 Şifreleme ve veritabanı için ek paket kullanılmıyor — ikisi de tarayıcının
 kendi API'leri.
@@ -302,19 +302,10 @@ Gece teması siyah değil: lamba ışığında kararmış kağıt.
 Tüm animasyonlar `prefers-reduced-motion` tercihine uyar ve yalnızca
 `transform` / `opacity` üzerinden çalışır.
 
-### Yazı tiplerini yerelleştirme
+### Yerel yazı tipleri
 
-Tek dış istek Google Fonts'a gidiyor. Bunu da istemiyorsan:
-
-1. [google-webfonts-helper](https://gwfh.mranftl.com) ile `Source Serif 4`,
-   `IBM Plex Sans`, `IBM Plex Mono` woff2 dosyalarını indir
-2. `public/fonts/` altına koy
-3. `src/styles/theme.css` içindeki `@import` satırını `@font-face`
-   tanımlarıyla değiştir
-4. `vercel.json` içindeki CSP'den `fonts.googleapis.com` ve
-   `fonts.gstatic.com` satırlarını sil
-
----
+Source Serif 4, IBM Plex Sans ve IBM Plex Mono derleme sırasında paketlenir.
+Düzenleme ekranı tarayıcı geçmişine yalnızca kayıt kimliğini ekler.
 
 ## Sık sorulanlar
 

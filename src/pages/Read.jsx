@@ -186,7 +186,7 @@ export default function Read() {
         <button
           type="button"
           className="btn"
-          onClick={() => navigate("/yaz", { state: { draft: entry } })}
+          onClick={() => navigate("/yaz", { state: { entryId: entry.id } })}
         >
           <FiEdit3 size={15} aria-hidden="true" />
           <span className="btn-text">Düzenle</span>

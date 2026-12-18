@@ -8,9 +8,10 @@ import Masthead from "../components/Masthead";
 import StarRating from "../components/StarRating";
 import { useVault } from "../context/VaultContext";
 import { useToast } from "../context/ToastContext";
-import { KIND, deleteEntryById, saveEntry } from "../services/vault";
+import PageLoader from "../components/PageLoader";
+import { KIND, getEntry, deleteEntryById, saveEntry } from "../services/vault";
 import { toFriendlyMessage } from "../utils/errors";
-import { htmlToPlainText } from "../utils/sanitize";
+import { htmlToPlainText, sanitizeHtml } from "../utils/sanitize";
 import { formatBytes, formatLongDate } from "../utils/format";
 import {
   MAX_CONTENT_CHARS,
@@ -38,30 +39,46 @@ const FORMATS = [
 ];
 
 export default function Write() {
-  const navigate = useNavigate();
+  const { key } = useVault();
   const location = useLocation();
+  // History stores only the identifier. Re-read encrypted data after navigation.
+  const id = location.state?.entryId ?? location.state?.draft?.id;
+  const [loaded, setLoaded] = useState(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!id || !key) return;
+    let active = true;
+    getEntry(key, id)
+      .then((entry) => { if (active) setLoaded({ id, entry }); })
+      .catch(() => { if (active) setLoaded({ id, entry: null }); });
+    return () => { active = false; };
+  }, [id, key]);
+
+  if (id && loaded?.id !== id) return <PageLoader />;
+  if (id && !loaded.entry) {
+    return <main className="desk">
+      <p role="alert">Kayıt açılamadı. Silinmiş veya taslağın süresi dolmuş olabilir.</p>
+      <button className="btn btn-primary" onClick={() => navigate("/")}>Deftere dön</button>
+    </main>;
+  }
+  return <Editor key={location.key} source={id ? loaded.entry : null} />;
+}
+
+function Editor({ source }) {
+  const navigate = useNavigate();
   const toast = useToast();
   const { key } = useVault();
-
-  /**
-   * Bu sayfa üç durumda açılır:
-   *   1. Boş sayfa            (state yok)
-   *   2. Taslağı sürdürme     (state.draft.kind === "draft")
-   *   3. Kayıtlı günlüğü düzenleme (state.draft.kind === "diary")
-   *
-   * Üçüncü durumda "Taslak" düğmesi gizlenir; aksi halde yayımlanmış bir
-   * günlük yanlışlıkla taslağa geri döner ve listeden kaybolurdu.
-   */
-  const source = location.state?.draft || null;
   const editingDiary = source?.kind === KIND.DIARY;
 
-  const [content, setContent] = useState(source?.content || "");
+  const [content, setContent] = useState(() => sanitizeHtml(source?.content || ""));
   const [files, setFiles] = useState(source?.files || []);
   const [rating, setRating] = useState(source?.rating || 0);
   const [entryId, setEntryId] = useState(source?.id || null);
 
   const [saving, setSaving] = useState(null); // "diary" | "draft" | null
   const [progress, setProgress] = useState(0);
+  const [focusMode, setFocusMode] = useState(false);
   const [dirty, setDirty] = useState(false);
 
   const fileInput = useRef(null);
@@ -122,6 +139,7 @@ export default function Write() {
       return;
     }
     if (!asDraft && rating === 0) {
+      setFocusMode(false);
       toast.error("Kaydetmeden önce günü puanla.");
       return;
     }
@@ -216,9 +234,13 @@ export default function Write() {
         </div>
       )}
 
-      <div className="desk">
+      <div className={focusMode ? "desk writing-focus" : "desk"}>
         {/* --- Yazma alanı --- */}
         <section className="editor">
+          <button type="button" className="btn focus-toggle" aria-pressed={focusMode}
+            onClick={() => setFocusMode(!focusMode)}>
+            {focusMode ? "Ekleri ve puanı göster" : "Yalnızca yazı"}
+          </button>
           <ReactQuill
             theme="snow"
             value={content}
