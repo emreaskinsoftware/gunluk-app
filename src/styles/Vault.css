@@ -226,3 +226,24 @@
     font-size: 2rem;
   }
 }
+
+/* Kilit ekranı için mevsimsiz bir kitap kapağı. */
+.vault-page {isolation:isolate;gap:clamp(44px,8vw,160px);background:var(--paper)}
+.vault-page::before {
+  content:"";width:min(45vw,735px);align-self:stretch;
+  border-radius:3px 19px 19px 3px;
+  box-shadow:inset 10px 0 0 #06122357,0 18px 42px #27100829;
+  background:#0d2034 url(./ay.svg) center / cover no-repeat;
+  animation:ink-rise 850ms var(--ease) both
+}
+.vault-head h1{font-size:clamp(2.1rem,3.6vw,3.5rem);letter-spacing:.18em}
+.vault-head::before{height:12px;width:12px;background:#c16939;rotate:45deg;animation:none}
+.vault-form .btn-primary{background:#154c51;color:#fff}
+@media(max-width:910px) {
+  .vault-page{flex-direction:column;gap:22px;justify-content:flex-start;padding-top:16px}
+  .vault-page::before{width:min(100%,420px);height:clamp(138px,43vw,210px);align-self:center;border-radius:85px 85px 4px 4px;background-position:center 31%;box-shadow:none}
+  .vault-head::before{display:none}
+  .vault-head h1{font-size:2.1rem}
+  .vault-corner{background:var(--paper);border-radius:50%}
+}
+@media(prefers-reduced-motion:reduce){.vault-page::before{animation:none}}
